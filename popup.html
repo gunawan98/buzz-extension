@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <style>
+    body { width: 240px; font-family: Arial, sans-serif; padding: 10px; margin: 0; }
+    .form-group { margin-bottom: 8px; }
+    label { font-size: 11px; color: #555; font-weight: bold; display: block; margin-bottom: 2px; }
+    input, select { width: 90%; padding: 8px; border: 1px solid #ccc; border-radius: 5px; font-size: 14px; background-color: white; }
+    button { width: 100%; padding: 10px; margin: 5px 0; background-color: #0095f6; color: white; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; }
+    button:hover { background-color: #1877f2; }
+    #btn-auto-process { background-color: #28a745; }
+    #btn-auto-process:hover { background-color: #218838; }
+    #btn-reset-area { background-color: #dc3545; font-size: 11px; padding: 5px; }
+    #btn-reset-area:hover { background-color: #bd2130; }
+  </style>
+</head>
+<body>
+  <h3>Web Tools Pro</h3>
+  
+  <div class="form-group">
+    <label for="select-platform">TARGET MANIPULASI</label>
+    <select id="select-platform">
+      <option value="instagram_followers">Instagram (Followers)</option>
+      <option value="instagram_likes">Instagram (Post Likes)</option>
+      <option value="instagram_reels_likes">Instagram (Reels Likes)</option>
+      <option value="tiktok_followers">TikTok (Followers)</option>
+      <option value="tiktok_likes">TikTok (Video Likes)</option>
+      <option value="facebook_likes">Facebook (Page Likes)</option>
+      <option value="facebook_followers">Facebook (Page Followers)</option>
+    </select>
+  </div>
+
+  <div class="form-group">
+    <label for="input-follower">JUMLAH TAMBAH ANGKA (+)</label>
+    <input type="number" id="input-follower" value="3">
+  </div>
+
+  <div class="form-group">
+    <label for="input-loop">JUMLAH SCREENSHOT (PERULANGAN)</label>
+    <input type="number" id="input-loop" value="5" min="1">
+  </div>
+  
+  <button id="btn-follower">Hanya Tambah / Ubah Visual</button>
+  
+  <hr style="border: 0; border-top: 1px solid #eee; margin: 10px 0;">
+  
+  <button id="btn-auto-process">Mulai Otomatisasi (Tambah + Screenshot)</button>
+  <button id="btn-reset-area">Reset / Ganti Area Screenshot</button>
+
+  <script src="popup.js"></script>
+</body>
+</html>
