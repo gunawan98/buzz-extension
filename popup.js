@@ -5,6 +5,8 @@ const delay = ms => new Promise(res => setTimeout(res, ms));
 // ==========================================
 async function inisialisasiPopup() {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  const containerColor = document.getElementById('container-tiktok-color');
+  
   if (tab && tab.url) {
     const url = tab.url.toLowerCase();
     const selectPlatform = document.getElementById('select-platform');
@@ -28,8 +30,10 @@ async function inisialisasiPopup() {
       }, (results) => {
         if (results && results[0] && results[0].result === true) {
           selectPlatform.value = 'tiktok_likes';
+          containerColor.style.display = 'block'; // Munculkan tombol warna khusus TikTok Likes
         } else {
           selectPlatform.value = 'tiktok_followers';
+          containerColor.style.display = 'none';
         }
       });
     } else if (url.includes('facebook.com')) {
@@ -40,6 +44,10 @@ async function inisialisasiPopup() {
       }
     }
   }
+
+  document.getElementById('select-platform').addEventListener('change', (e) => {
+    containerColor.style.display = e.target.value === 'tiktok_likes' ? 'block' : 'none';
+  });
 
   chrome.storage.local.get(['savedFollowerValue', 'savedLoopValue'], function(result) {
     if (result.savedFollowerValue !== undefined) {
@@ -63,7 +71,55 @@ document.getElementById('input-loop').addEventListener('input', (e) => {
 
 
 // ==========================================
-// FUNGSI 1: MANIPULASI DOM INTI (AKURAT REELS SELECTION)
+// FITUR: MANIPULASI WARNA SVG LOVE TIKTOK (SEKALI KLIK)
+// ==========================================
+document.getElementById('btn-set-color').addEventListener('click', async () => {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (!tab) return;
+
+  chrome.scripting.executeScript({
+    target: { tabId: tab.id },
+    func: () => {
+      let berhasil = false;
+
+      const tombolLike = document.querySelector('[data-e2e="browse-like-icon"]') || 
+                         document.querySelector('[data-e2e="like-icon"]');
+      
+      if (tombolLike) {
+        const elemenWarna = tombolLike.querySelectorAll('path, svg');
+        elemenWarna.forEach(el => {
+          el.setAttribute('fill', '#FE2C55');
+          el.style.fill = '#FE2C55';
+        });
+        berhasil = true;
+      }
+
+      if (!berhasil) {
+        const paths = document.querySelectorAll('path');
+        for (let path of paths) {
+          const dAttribute = path.getAttribute('d');
+          if (dAttribute && (dAttribute.startsWith('M15') || dAttribute.includes('43C22'))) {
+            path.setAttribute('fill', '#FE2C55');
+            path.style.fill = '#FE2C55';
+            const svgInduk = path.closest('svg');
+            if (svgInduk) svgInduk.style.fill = '#FE2C55';
+            berhasil = true;
+          }
+        }
+      }
+
+      if (berhasil) {
+        console.log("Warna ikon love TikTok berhasil dipaksa menjadi merah!");
+      } else {
+        alert("Ikon love TikTok tidak ditemukan! Pastikan video sedang tampil di layar.");
+      }
+    }
+  });
+});
+
+
+// ==========================================
+// FUNGSI 1: MANIPULASI DOM INTI
 // ==========================================
 document.getElementById('btn-follower').addEventListener('click', async () => {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -83,12 +139,9 @@ function manipulasiAngkaDOM(tabId, tambahan, platform) {
       let targetTextElement = null;
       let suffix = ""; 
 
-      // 1. INSTAGRAM FOLLOWERS
       if (platform === 'instagram_followers') {
         const followerSpan = document.querySelector('span[title]');
         if (followerSpan) targetTextElement = followerSpan.querySelector('span') || followerSpan;
-      
-      // 2. INSTAGRAM LIKES (Post/Feed biasa)
       } else if (platform === 'instagram_likes') {
         targetTextElement = document.querySelector('span[role="button"][tabindex="0"]');
         if (!targetTextElement) {
@@ -101,36 +154,23 @@ function manipulasiAngkaDOM(tabId, tambahan, platform) {
             }
           }
         }
-
-      // 3. INSTAGRAM REELS LIKES (KUNCI PERBAIKAN BERDASARKAN PARENT ELEMENT)
       } else if (platform === 'instagram_reels_likes') {
-        // Ambil semua elemen induk span dir="auto" yang memiliki class utama Reels
         const parentSpans = document.querySelectorAll('span[dir="auto"].x1lliihq');
-        
         for (let parent of parentSpans) {
-          // Cari span anak di dalamnya yang memiliki kelas 'html-span'
           const childSpan = parent.querySelector('span.html-span');
           if (childSpan) {
             let text = childSpan.innerText.trim();
-            // Validasi apakah isinya murni angka (seperti "1,482")
             if (text && /^[0-9,.]+$/.test(text)) {
-              // Kita kunci elemen ini sebagai target manipulasi Like Reels pertama kita
               targetTextElement = childSpan;
               break;
             }
           }
         }
-
-      // 4. TIKTOK FOLLOWERS
       } else if (platform === 'tiktok_followers') {
         targetTextElement = document.querySelector('strong[data-e2e="followers-count"]');
-      
-      // 5. TIKTOK LIKES
       } else if (platform === 'tiktok_likes') {
         targetTextElement = document.querySelector('strong[data-e2e="browse-like-count"]') || 
                             document.querySelector('strong[data-e2e="like-count"]');
-
-      // 6. FACEBOOK LIKES
       } else if (platform === 'facebook_likes') {
         const spans = document.querySelectorAll('span[dir="auto"]');
         for (let span of spans) {
@@ -140,8 +180,6 @@ function manipulasiAngkaDOM(tabId, tambahan, platform) {
             break;
           }
         }
-      
-      // 7. FACEBOOK FOLLOWERS / FRIENDS
       } else if (platform === 'facebook_followers') {
         const targetLink = document.querySelector('a[href*="/friends_all/"]') || 
                            document.querySelector('a[href*="/followers/"]');
@@ -194,7 +232,7 @@ function manipulasiAngkaDOM(tabId, tambahan, platform) {
 }
 
 // ==========================================
-// FUNGSI 2: AUTOMATED CROP SCREENSHOT 
+// FUNGSI 2: AUTOMATED CROP SCREENSHOT
 // ==========================================
 document.getElementById('btn-auto-process').addEventListener('click', async () => {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -213,6 +251,7 @@ document.getElementById('btn-auto-process').addEventListener('click', async () =
       return;
     }
 
+    // Eksekusi berantai murni (Sangat Cepat & Ringan)
     for (let i = 1; i <= jumlahLoop; i++) {
       await manipulasiAngkaDOM(tab.id, angkaTambahan, platform);
       await delay(300);
@@ -251,48 +290,25 @@ function mulaiPemilihanArea(tabId, platform) {
       let startX, startY, isDrawing = false;
       
       overlay.addEventListener('mousedown', (e) => { 
-        isDrawing = true; 
-        startX = e.clientX; 
-        startY = e.clientY; 
-        box.style.left = `${startX}px`; 
-        box.style.top = `${startY}px`; 
-        box.style.width = '0px';
-        box.style.height = '0px';
-        box.style.display = 'block'; 
+        isDrawing = true; startX = e.clientX; startY = e.clientY; 
+        box.style.left = `${startX}px`; box.style.top = `${startY}px`; box.style.width = '0px'; box.style.height = '0px'; box.style.display = 'block'; 
       });
       
       overlay.addEventListener('mousemove', (e) => { 
         if (!isDrawing) return; 
-        const currentX = e.clientX; 
-        const currentY = e.clientY; 
-        
-        const x = Math.min(currentX, startX);
-        const y = Math.min(currentY, startY);
-        const width = Math.abs(currentX - startX); 
-        const height = Math.abs(currentY - startY); 
-        
-        box.style.left = `${x}px`;
-        box.style.top = `${y}px`;
-        box.style.width = `${width}px`; 
-        box.style.height = `${height}px`; 
+        const currentX = e.clientX; const currentY = e.clientY; 
+        const x = Math.min(currentX, startX); const y = Math.min(currentY, startY);
+        const width = Math.abs(currentX - startX); const height = Math.abs(currentY - startY); 
+        box.style.left = `${x}px`; box.style.top = `${y}px`; box.style.width = `${width}px`; box.style.height = `${height}px`; 
       });
       
       overlay.addEventListener('mouseup', (e) => {
         isDrawing = false; 
-        const xVal = parseInt(box.style.left);
-        const yVal = parseInt(box.style.top);
-        const wVal = parseInt(box.style.width);
-        const hVal = parseInt(box.style.height);
+        const xVal = parseInt(box.style.left); const yVal = parseInt(box.style.top);
+        const wVal = parseInt(box.style.width); const hVal = parseInt(box.style.height);
         
         if (wVal > 5 && hVal > 5) {
-          const areaCoordinates = { 
-            x: xVal, 
-            y: yVal, 
-            width: wVal, 
-            height: hVal,
-            dpr: window.devicePixelRatio || 1
-          };
-          
+          const areaCoordinates = { x: xVal, y: yVal, width: wVal, height: hVal, dpr: window.devicePixelRatio || 1 };
           const storageKey = `cropArea_${platform}`;
           chrome.storage.local.set({ [storageKey]: areaCoordinates }, () => { 
             alert(`Area untuk ${platform} sukses disimpan! Buka kembali ekstensi untuk memulai.`); 
@@ -314,23 +330,11 @@ function eksekusiCropScreenshot(area, index, platform) {
         const canvas = document.createElement('canvas');
         const dpr = area.dpr || window.devicePixelRatio || 1;
         
-        canvas.width = area.width * dpr; 
-        canvas.height = area.height * dpr;
-        
+        canvas.width = area.width * dpr; canvas.height = area.height * dpr;
         const ctx = canvas.getContext('2d');
         ctx.imageSmoothingEnabled = false;
         
-        ctx.drawImage(
-          image, 
-          Math.round(area.x * dpr), 
-          Math.round(area.y * dpr), 
-          Math.round(area.width * dpr), 
-          Math.round(area.height * dpr), 
-          0, 
-          0, 
-          Math.round(area.width * dpr), 
-          Math.round(area.height * dpr)
-        );
+        ctx.drawImage(image, Math.round(area.x * dpr), Math.round(area.y * dpr), Math.round(area.width * dpr), Math.round(area.height * dpr), 0, 0, Math.round(area.width * dpr), Math.round(area.height * dpr));
         
         const croppedDataUrl = canvas.toDataURL('image/png');
         const date = new Date().toISOString().slice(0,10);
