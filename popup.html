@@ -19,6 +19,10 @@
     
     #btn-set-following { background-color: #20D5EC; margin-top: 2px; }
     #btn-set-following:hover { background-color: #17b8cc; }
+
+    /* Style untuk Screenshot Cepat */
+    #btn-quick-ss { background-color: #6f42c1; }
+    #btn-quick-ss:hover { background-color: #5a32a3; }
   </style>
 </head>
 <body>
@@ -37,6 +41,15 @@
       <option value="twitter_followers">Twitter / X (Followers)</option>
       <option value="twitter_likes">Twitter / X (Likes)</option>
     </select>
+  </div>
+
+  <!-- FITUR BARU: SCREENSHOT CEPAT -->
+  <div class="form-group" style="background: #f8f9fa; padding: 8px; border-radius: 5px; border: 1px solid #e9ecef;">
+    <label for="input-quick-ss">SCREENSHOT CEPAT (JUMLAH)</label>
+    <div style="display: flex; gap: 5px; align-items: center;">
+      <input type="number" id="input-quick-ss" value="10" min="1" style="width: 40%;">
+      <button id="btn-quick-ss" style="margin: 0; width: 60%; font-size: 12px; padding: 8px;">Ambil SS</button>
+    </div>
   </div>
 
   <!-- Tombol Khusus TikTok Likes -->

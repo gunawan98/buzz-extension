@@ -66,12 +66,15 @@ async function inisialisasiPopup() {
     containerFollow.style.display = e.target.value === 'tiktok_followers' ? 'block' : 'none';
   });
 
-  chrome.storage.local.get(['savedFollowerValue', 'savedLoopValue'], function(result) {
+  chrome.storage.local.get(['savedFollowerValue', 'savedLoopValue', 'savedQuickSSValue'], function(result) {
     if (result.savedFollowerValue !== undefined) {
       document.getElementById('input-follower').value = result.savedFollowerValue;
     }
     if (result.savedLoopValue !== undefined) {
       document.getElementById('input-loop').value = result.savedLoopValue;
+    }
+    if (result.savedQuickSSValue !== undefined) {
+      document.getElementById('input-quick-ss').value = result.savedQuickSSValue;
     }
   });
 }
@@ -86,9 +89,41 @@ document.getElementById('input-loop').addEventListener('input', (e) => {
   chrome.storage.local.set({ savedLoopValue: parseInt(e.target.value) || 1 });
 });
 
+document.getElementById('input-quick-ss').addEventListener('input', (e) => {
+  chrome.storage.local.set({ savedQuickSSValue: parseInt(e.target.value) || 1 });
+});
+
 
 // ==========================================
-// FITUR: UBAH TOMBOL FOLLOW TIKTOK MENJADI FOLLOWING (WARNA ABU-ABU FIX)
+// FITUR BARU: SCREENSHOT CEPAT MULTIPLE
+// ==========================================
+document.getElementById('btn-quick-ss').addEventListener('click', async () => {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (!tab) return;
+
+  const platform = document.getElementById('select-platform').value;
+  const jumlahSS = parseInt(document.getElementById('input-quick-ss').value) || 1;
+  const storageKey = `cropArea_${platform}`;
+
+  chrome.storage.local.get([storageKey], async function(result) {
+    if (!result[storageKey]) {
+      alert(`Area untuk ${platform} belum diatur. Silakan tarik kotak area terlebih dahulu!`);
+      mulaiPemilihanArea(tab.id, platform);
+      return;
+    }
+
+    for (let i = 1; i <= jumlahSS; i++) {
+      await eksekusiCropScreenshot(result[storageKey], i, `${platform}_QuickSS`);
+      await delay(500); // Jeda antar screenshot
+    }
+    
+    alert(`Berhasil mendownload ${jumlahSS} screenshot cepat untuk ${platform}!`);
+  });
+});
+
+
+// ==========================================
+// FITUR: UBAH TOMBOL FOLLOW TIKTOK MENJADI FOLLOWING
 // ==========================================
 document.getElementById('btn-set-following').addEventListener('click', async () => {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -99,11 +134,9 @@ document.getElementById('btn-set-following').addEventListener('click', async () 
     func: () => {
       const followBtn = document.querySelector('button[data-e2e="follow-button"]');
       if (followBtn) {
-        // 1. Update atribut aksesibilitas
         const currentAria = followBtn.getAttribute('aria-label') || '';
         followBtn.setAttribute('aria-label', currentAria.replace(/^Follow\b/i, 'Following'));
 
-        // 2. Timpa semua properti CSS background & variabel warna TUX TikTok
         followBtn.style.cssText = `
           background: #252525 !important;
           background-color: #252525 !important;
@@ -116,7 +149,6 @@ document.getElementById('btn-set-following').addEventListener('click', async () 
           --tux-color-bg-brand-hover: #333333 !important;
         `;
 
-        // 3. Replace struktur konten tombol
         followBtn.innerHTML = `
           <div class="tux-button__content__naVKgq_v1_8_0" style="color: #ffffff !important;">
             <div class="tux-button__content-box__vweMKF_v1_8_0" style="color: #ffffff !important; display: flex; align-items: center; gap: 4px;">
@@ -206,12 +238,9 @@ function manipulasiAngkaDOM(tabId, tambahan, platform) {
       let targetTextElement = null;
       let suffix = ""; 
 
-      // 1. INSTAGRAM FOLLOWERS
       if (platform === 'instagram_followers') {
         const followerSpan = document.querySelector('span[title]');
         if (followerSpan) targetTextElement = followerSpan.querySelector('span') || followerSpan;
-      
-      // 2. INSTAGRAM LIKES
       } else if (platform === 'instagram_likes') {
         targetTextElement = document.querySelector('span[role="button"][tabindex="0"]');
         if (!targetTextElement) {
@@ -224,8 +253,6 @@ function manipulasiAngkaDOM(tabId, tambahan, platform) {
             }
           }
         }
-
-      // 3. INSTAGRAM REELS LIKES
       } else if (platform === 'instagram_reels_likes') {
         const parentSpans = document.querySelectorAll('span[dir="auto"].x1lliihq');
         for (let parent of parentSpans) {
@@ -238,17 +265,11 @@ function manipulasiAngkaDOM(tabId, tambahan, platform) {
             }
           }
         }
-
-      // 4. TIKTOK FOLLOWERS
       } else if (platform === 'tiktok_followers') {
         targetTextElement = document.querySelector('strong[data-e2e="followers-count"]');
-      
-      // 5. TIKTOK LIKES
       } else if (platform === 'tiktok_likes') {
         targetTextElement = document.querySelector('strong[data-e2e="browse-like-count"]') || 
                             document.querySelector('strong[data-e2e="like-count"]');
-
-      // 6. FACEBOOK LIKES
       } else if (platform === 'facebook_likes') {
         const spans = document.querySelectorAll('span[dir="auto"]');
         for (let span of spans) {
@@ -258,8 +279,6 @@ function manipulasiAngkaDOM(tabId, tambahan, platform) {
             break;
           }
         }
-      
-      // 7. FACEBOOK FOLLOWERS / FRIENDS
       } else if (platform === 'facebook_followers') {
         const targetLink = document.querySelector('a[href*="/friends_all/"]') || 
                            document.querySelector('a[href*="/followers/"]');
@@ -276,12 +295,9 @@ function manipulasiAngkaDOM(tabId, tambahan, platform) {
             }
           }
         }
-
-      // 8. TWITTER / X FOLLOWERS
       } else if (platform === 'twitter_followers') {
         const linkFollowers = document.querySelector('a[href*="/verified_followers"]') || 
                               document.querySelector('a[href*="/followers"]');
-        
         if (linkFollowers) {
           const spans = linkFollowers.querySelectorAll('span');
           for (let s of spans) {
@@ -292,11 +308,8 @@ function manipulasiAngkaDOM(tabId, tambahan, platform) {
             }
           }
         }
-
-      // 9. TWITTER / X LIKES
       } else if (platform === 'twitter_likes') {
         const likeButtons = document.querySelectorAll('[data-testid="like"], [data-testid="unlike"]');
-
         for (let btn of likeButtons) {
           const aria = btn.getAttribute('aria-label') || '';
           if (aria.includes('Suka') || aria.includes('Like') || aria.includes('suka') || aria.includes('like')) {
@@ -323,7 +336,7 @@ function manipulasiAngkaDOM(tabId, tambahan, platform) {
         }
 
         if (/[kmb]|rb|jt/i.test(teksSekarang)) {
-          console.log("Increment dilewati karena berformat singkatan (K/M/B/rb/jt): " + teksSekarang);
+          console.log("Increment dilewati karena berformat singkatan: " + teksSekarang);
           return true; 
         }
 
