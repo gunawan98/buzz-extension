@@ -58,6 +58,14 @@ async function inisialisasiPopup() {
       } else {
         selectPlatform.value = 'twitter_followers';
       }
+
+    // 5. THREADS (BARU)
+    } else if (url.includes('threads.net') || url.includes('threads.com')) {
+      if (url.includes('/post/')) {
+        selectPlatform.value = 'threads_likes';
+      } else {
+        selectPlatform.value = 'threads_followers';
+      }
     }
   }
 
@@ -95,7 +103,7 @@ document.getElementById('input-quick-ss').addEventListener('input', (e) => {
 
 
 // ==========================================
-// FITUR BARU: SCREENSHOT CEPAT MULTIPLE
+// FITUR: SCREENSHOT CEPAT MULTIPLE
 // ==========================================
 document.getElementById('btn-quick-ss').addEventListener('click', async () => {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -114,7 +122,7 @@ document.getElementById('btn-quick-ss').addEventListener('click', async () => {
 
     for (let i = 1; i <= jumlahSS; i++) {
       await eksekusiCropScreenshot(result[storageKey], i, `${platform}_QuickSS`);
-      await delay(500); // Jeda antar screenshot
+      await delay(500);
     }
     
     alert(`Berhasil mendownload ${jumlahSS} screenshot cepat untuk ${platform}!`);
@@ -238,9 +246,12 @@ function manipulasiAngkaDOM(tabId, tambahan, platform) {
       let targetTextElement = null;
       let suffix = ""; 
 
+      // 1. INSTAGRAM FOLLOWERS
       if (platform === 'instagram_followers') {
         const followerSpan = document.querySelector('span[title]');
         if (followerSpan) targetTextElement = followerSpan.querySelector('span') || followerSpan;
+
+      // 2. INSTAGRAM LIKES
       } else if (platform === 'instagram_likes') {
         targetTextElement = document.querySelector('span[role="button"][tabindex="0"]');
         if (!targetTextElement) {
@@ -253,6 +264,8 @@ function manipulasiAngkaDOM(tabId, tambahan, platform) {
             }
           }
         }
+
+      // 3. INSTAGRAM REELS LIKES
       } else if (platform === 'instagram_reels_likes') {
         const parentSpans = document.querySelectorAll('span[dir="auto"].x1lliihq');
         for (let parent of parentSpans) {
@@ -265,11 +278,17 @@ function manipulasiAngkaDOM(tabId, tambahan, platform) {
             }
           }
         }
+
+      // 4. TIKTOK FOLLOWERS
       } else if (platform === 'tiktok_followers') {
         targetTextElement = document.querySelector('strong[data-e2e="followers-count"]');
+
+      // 5. TIKTOK LIKES
       } else if (platform === 'tiktok_likes') {
         targetTextElement = document.querySelector('strong[data-e2e="browse-like-count"]') || 
                             document.querySelector('strong[data-e2e="like-count"]');
+
+      // 6. FACEBOOK LIKES
       } else if (platform === 'facebook_likes') {
         const spans = document.querySelectorAll('span[dir="auto"]');
         for (let span of spans) {
@@ -279,6 +298,8 @@ function manipulasiAngkaDOM(tabId, tambahan, platform) {
             break;
           }
         }
+
+      // 7. FACEBOOK FOLLOWERS
       } else if (platform === 'facebook_followers') {
         const targetLink = document.querySelector('a[href*="/friends_all/"]') || 
                            document.querySelector('a[href*="/followers/"]');
@@ -295,6 +316,8 @@ function manipulasiAngkaDOM(tabId, tambahan, platform) {
             }
           }
         }
+
+      // 8. TWITTER / X FOLLOWERS
       } else if (platform === 'twitter_followers') {
         const linkFollowers = document.querySelector('a[href*="/verified_followers"]') || 
                               document.querySelector('a[href*="/followers"]');
@@ -308,11 +331,25 @@ function manipulasiAngkaDOM(tabId, tambahan, platform) {
             }
           }
         }
+
+      // 9. TWITTER / X LIKES (UPDATED UNTUK STRUKTUR UI BARU X)
       } else if (platform === 'twitter_likes') {
-        const likeButtons = document.querySelectorAll('[data-testid="like"], [data-testid="unlike"]');
-        for (let btn of likeButtons) {
-          const aria = btn.getAttribute('aria-label') || '';
-          if (aria.includes('Suka') || aria.includes('Like') || aria.includes('suka') || aria.includes('like')) {
+        // Prioritas 1: Struktur UI baru X (x-engagement-button + icon-heart / aria-label Menyukai)
+        const engagementButtons = document.querySelectorAll('button.x-engagement-button, button[aria-label*="Menyukai"], button[aria-label*="Suka"], button[aria-label*="Like"]');
+        
+        for (let btn of engagementButtons) {
+          const aria = (btn.getAttribute('aria-label') || '').toLowerCase();
+          const hasHeartIcon = !!btn.querySelector('use[href="#icon-heart"]');
+          
+          if (hasHeartIcon || aria.includes('menyukai') || aria.includes('suka') || aria.includes('like')) {
+            // Cari elemen khusus angka animasi baru X
+            const visualCount = btn.querySelector('.x-animated-count-visual');
+            if (visualCount && /^[0-9,.]+$/.test(visualCount.innerText.trim())) {
+              targetTextElement = visualCount;
+              break;
+            }
+            
+            // Cadangan span terdalam di dalam tombol
             const spans = btn.querySelectorAll('span');
             for (let s of spans) {
               let text = s.innerText.trim();
@@ -323,6 +360,67 @@ function manipulasiAngkaDOM(tabId, tambahan, platform) {
             }
           }
           if (targetTextElement) break;
+        }
+
+        // Prioritas 2 (Fallback): Struktur lama Twitter berbasis data-testid
+        if (!targetTextElement) {
+          const legacyButtons = document.querySelectorAll('[data-testid="like"], [data-testid="unlike"]');
+          for (let btn of legacyButtons) {
+            const spans = btn.querySelectorAll('span');
+            for (let s of spans) {
+              let text = s.innerText.trim();
+              if (s.children.length === 0 && /^[0-9,.]+$/.test(text)) {
+                targetTextElement = s;
+                break;
+              }
+            }
+            if (targetTextElement) break;
+          }
+        }
+      
+
+      // 10. THREADS FOLLOWERS (BARU)
+      } else if (platform === 'threads_followers') {
+        const spans = document.querySelectorAll('span[dir="auto"]');
+        for (let s of spans) {
+          const textLower = s.innerText.toLowerCase();
+          if (textLower.includes('followers') || textLower.includes('pengikut')) {
+            const titleSpan = s.querySelector('span[title]');
+            if (titleSpan) {
+              targetTextElement = titleSpan;
+              break;
+            }
+          }
+        }
+
+      // 11. THREADS LIKES (BARU)
+      } else if (platform === 'threads_likes') {
+        // Prioritas 1: Cari SVG ikon Like/Unlike Threads dan naik ke tombol pembungkusnya
+        const likeSvg = document.querySelector('svg[aria-label="Like"], svg[aria-label="Unlike"], svg[aria-label="Suka"], svg[aria-label="Batal suka"]');
+        if (likeSvg) {
+          const btnContainer = likeSvg.closest('div[role="button"]');
+          if (btnContainer) {
+            const spans = btnContainer.querySelectorAll('span');
+            for (let s of spans) {
+              let text = s.innerText.trim();
+              if (s.children.length === 0 && /^[0-9,.]+$/.test(text)) {
+                targetTextElement = s;
+                break;
+              }
+            }
+          }
+        }
+
+        // Prioritas 2: Fallback langsung ke class spesifik span angka yang diberikan
+        if (!targetTextElement) {
+          const targetSpans = document.querySelectorAll('div[style*="--x-width"] span.x1o0tod');
+          for (let s of targetSpans) {
+            let text = s.innerText.trim();
+            if (s.children.length === 0 && /^[0-9,.]+$/.test(text)) {
+              targetTextElement = s;
+              break;
+            }
+          }
         }
       }
 
@@ -342,13 +440,18 @@ function manipulasiAngkaDOM(tabId, tambahan, platform) {
 
         let angkaSekarang = parseInt(teksSekarang.replace(/[.,]/g, '')) || 0;
         let totalBaru = angkaSekarang + tambahan;
-        let totalBaruFormat = totalBaru.toLocaleString('id-ID');
+        
+        // Format pemisah ribuan disesuaikan dengan platform (Threads & IG memakai koma/format US, Twitter/FB memakai titik/ID)
+        let localeFormat = (platform === 'threads_followers' || platform === 'threads_likes' || platform.startsWith('instagram')) ? 'en-US' : 'id-ID';
+        let totalBaruFormat = totalBaru.toLocaleString(localeFormat);
         
         targetTextElement.innerText = totalBaruFormat + suffix;
         
         if (platform === 'instagram_followers') {
           const parentSpan = targetTextElement.closest('span[title]');
           if (parentSpan) parentSpan.setAttribute('title', totalBaruFormat);
+        } else if (platform === 'threads_followers') {
+          targetTextElement.setAttribute('title', totalBaruFormat);
         }
         return true;
       } else {
